@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bioimpedance Virtual Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm teaching instrument, clear and exact, for a classroom projector
+   IDEA: the front panel of a bench impedance analyser: knobs on the left, live trace on the right
+   PICTURE: each station's live plot is the picture, large, redrawn as sliders move
+   COLOUR and TYPE: KMITL navy field, white panel, KMITL orange for the measured trace; IBM Plex Sans + Plex Mono readouts
+   LAYOUT: navy header band with station tabs; each station = controls column + plot area + "try this" strip */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6fb,#11102a);--panel:light-dark(#ffffff,#1a1940);--ink:light-dark(#1b1a3a,#ecebf7);--mute:light-dark(#5d5c78,#a9a8c8);--line:light-dark(#dcdbea,#2f2e5c);--navy:#1E1D57;--or:#F26700;--vi:light-dark(#3A3887,#a7a3ff);--gr:light-dark(#9a99b4,#6d6c95)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff;padding:clamp(22px,3vw,40px) max(5vw,16px) 0}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+header p{margin:0 0 18px;color:#d9d8f2;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;font:600 15px "IBM Plex Sans",sans-serif;background:transparent;color:#d9d8f2;border:0;border-radius:10px 10px 0 0;padding:12px 16px;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1340px;margin:0 auto}
+section[hidden]{display:none}
+.wk{font:500 13px "IBM Plex Mono",monospace;color:var(--or)}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:2px 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
+.ctl,.out{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ctl label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+.ctl label b{float:right;color:var(--ink);font:500 14px "IBM Plex Mono",monospace;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--or);height:32px}
+select,input[type=number]{width:100%;font:16px "IBM Plex Sans",sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btns button,.btn{font:600 14px "IBM Plex Sans",sans-serif;padding:8px 12px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btns button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.figs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.figs.one{grid-template-columns:minmax(0,1fr)}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:14px;color:var(--mute);margin:0 0 4px}
+.read{display:flex;flex-wrap:wrap;gap:10px 26px;margin:12px 0 0}
+.read div{font-size:13px;color:var(--mute)}.read b{display:block;font:500 22px "IBM Plex Mono",monospace;color:var(--ink);white-space:nowrap}
+.try{margin-top:16px;border-left:4px solid var(--or);padding:10px 14px;background:var(--panel);border-radius:0 10px 10px 0}
+.try b{color:var(--or)}
+.bars .row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bars .bar{height:22px;background:var(--vi);border-radius:4px}.bars .row.sel .bar{background:var(--or)}
+.bars .v{font:500 14px "IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+svg text{font:12px "IBM Plex Sans",sans-serif;fill:var(--mute)}
+@media(max-width:860px){.grid,.figs{grid-template-columns:minmax(0,1fr)}.fig{min-height:280px}}
+@media(max-width:600px){.bars .row{grid-template-columns:7em minmax(0,1fr) 5.5em;font-size:14px}}
+</style></head><body>
+<header><h1>Bioimpedance Virtual Lab</h1>
+<p>Six bench stations for 01336506 Introduction to Bioelectricity. Move a slider and the trace updates, the way it would on a real impedance analyser.</p>
+<nav role="tablist" id="tabs"></nav></header>
+<main class="band">
+
+<section id="tissue" data-t="Tissue spectrum"><div class="wk">Weeks 1, 5 and 9</div><h2>Why tissue isn't a resistor</h2>
+<p class="lead">Cell membranes act like small capacitors. At low frequency the current goes around cells (high impedance). At high frequency it passes through them (low impedance). The Cole model describes this with four numbers.</p>
+<div class="grid"><div class="ctl">
+<label>Preset</label><div class="btns" id="tpre"></div>
+<label>R₀, low-frequency resistance <b id="vR0"></b></label><input type="range" id="R0" min="50" max="3000" step="10">
+<label>R∞, high-frequency resistance <b id="vRi"></b></label><input type="range" id="Ri" min="10" max="1500" step="5">
+<label>Characteristic frequency f<sub>c</sub> <b id="vfc"></b></label><input type="range" id="fc" min="3" max="6" step="0.01">
+<label>α, spread of cell sizes <b id="val"></b></label><input type="range" id="al" min="0.4" max="1" step="0.01">
+<div class="btns"><button id="pin">Pin this curve</button><button id="unpin">Clear pin</button></div>
+<p class="note">Values are illustrative, in a realistic range.</p></div>
+<div class="out"><div class="figs"><div><p class="cap">Impedance magnitude |Z| against frequency</p><div class="fig"><svg id="tBode"></svg></div></div>
+<div><p class="cap">Cole plot: resistance R against reactance −X</p><div class="fig"><svg id="tNyq"></svg></div></div></div>
+<div class="read" id="tRead"></div></div></div>
+<div class="try"><b>Try this.</b> Pick "Banana, day 1" and press Pin. Then pick "Banana, day 7". Why does the semicircle shrink as cell membranes break down? The same idea is used to judge meat freshness.</div></section>
+
+<section id="electrodes" data-t="Electrodes" hidden><div class="wk">Week 3</div><h2>Two electrodes or four?</h2>
+<p class="lead">Each electrode adds its own impedance, which is large at low frequency. With two electrodes you measure tissue plus both electrodes. With four, the current is driven through the outer pair and the voltage is sensed by the inner pair, which carries almost no current, so the electrode impedance mostly drops out.</p>
+<div class="grid"><div class="ctl">
+<label>Electrode type</label><div class="btns" id="epre"></div>
+<label>Impedance of one electrode at 1 kHz <b id="vZe"></b></label><input type="range" id="Ze" min="1" max="5" step="0.01">
+<label>Constant-phase exponent β <b id="vbe"></b></label><input type="range" id="be" min="0.5" max="1" step="0.01">
+<p class="note">The tissue is a forearm segment (R₀ 100 Ω, R∞ 60 Ω). The four-electrode curve assumes an ideal voltmeter.</p></div>
+<div class="out"><p class="cap">|Z| that each method reports, against frequency</p><div class="fig"><svg id="eFig"></svg></div><div class="read" id="eRead"></div></div></div>
+<div class="try"><b>Try this.</b> Switch to "Dry metal on dry skin". At what frequency does the two-electrode reading come within 10% of the tissue's true value? This is why body-fat scales use four contacts, two under each foot.</div></section>
+
+<section id="drinks" data-t="Drinks" hidden><div class="wk">Week 2</div><h2>Which drink conducts best?</h2>
+<p class="lead">Ions carry current in the body, in sweat and in drinks. Fill a tube with each liquid and the resistance is R = L / (σA). Ask students to rank the drinks before you reveal the answer.</p>
+<div class="grid"><div class="ctl">
+<label>Highlight a liquid</label><select id="dSel"></select>
+<label>Tube length L <b id="vdL"></b></label><input type="range" id="dL" min="1" max="30" step="1">
+<label>Tube diameter <b id="vdD"></b></label><input type="range" id="dD" min="0.3" max="3" step="0.1">
+<label>Temperature <b id="vdT"></b></label><input type="range" id="dT" min="10" max="40" step="1">
+<div class="btns"><button id="dRev" class="on">Values shown</button></div>
+<p class="note">Conductivities are typical values at 25 °C; real samples vary by brand and source. Conductivity rises about 2% per °C.</p></div>
+<div class="out"><p class="cap">Resistance of the filled tube (log scale: longer bar = higher resistance)</p><div class="bars" id="dBars"></div><div class="read" id="dRead"></div></div></div>
+<div class="try"><b>Try this.</b> Normal saline (0.9% NaCl) is close to plasma. A sports drink sits far below it. What does that suggest about the "electrolytes" on the label?</div></section>
+
+<section id="bia" data-t="Body-fat scale" hidden><div class="wk">Weeks 1 and 7</div><h2>What your body-fat scale actually computes</h2>
+<p class="lead">The scale doesn't measure fat. It measures resistance R and reactance Xc at 50 kHz, then uses a regression equation fitted to people measured by a reference method. This station uses the Kyle (2001) equation: FFM = −4.104 + 0.518·H²/R + 0.231·W + 0.130·Xc + 4.229·(male = 1).</p>
+<div class="grid"><div class="ctl">
+<label>Sex</label><select id="bS"><option value="1">Male</option><option value="0">Female</option></select>
+<label>Height <b id="vbH"></b></label><input type="range" id="bH" min="140" max="200" step="1">
+<label>Weight <b id="vbW"></b></label><input type="range" id="bW" min="40" max="120" step="0.5">
+<label>Measured R at 50 kHz <b id="vbR"></b></label><input type="range" id="bR" min="300" max="800" step="1">
+<label>Measured Xc at 50 kHz <b id="vbX"></b></label><input type="range" id="bX" min="30" max="90" step="1">
+<label>Error in R from conditions <b id="vbE"></b></label><input type="range" id="bE" min="-12" max="12" step="0.5">
+<div class="btns" id="bpre"></div>
+<p class="note">Condition effects are illustrative sizes for discussion, not measured values.</p></div>
+<div class="out"><p class="cap">Body composition the scale would report</p><div class="fig" style="min-height:200px"><svg id="bFig"></svg></div><div class="read" id="bRead"></div></div></div>
+<div class="try"><b>Try this.</b> Nothing about the body changes in ten minutes of exercise, yet the reading does. How much does the reported body-fat percentage move for a 5% change in R?</div></section>
+
+<section id="eda" data-t="Stress (EDA)" hidden><div class="wk">Week 6</div><h2>Can a wearable detect stress?</h2>
+<p class="lead">Sweat glands are controlled by the sympathetic nervous system. A surprise or stress fills them, and skin conductance jumps within 1–3 seconds, then decays. A lie detector records the same signal. It shows arousal, not lying.</p>
+<div class="grid"><div class="ctl">
+<label>Baseline skin conductance <b id="vxS"></b></label><input type="range" id="xS" min="1" max="20" step="0.5">
+<label>Add an event at the next mark</label><div class="btns" id="xEv"></div>
+<div class="btns"><button id="xClr">Clear events</button></div>
+<p class="note">Response shape: about 2 s rise, about 5 s decay; sizes are illustrative.</p></div>
+<div class="out"><p class="cap">Skin conductance over 2 minutes (µS)</p><div class="fig"><svg id="xFig"></svg></div><div class="read" id="xRead"></div></div></div>
+<div class="try"><b>Try this.</b> Add "Deep breath" and "Lie". Can you tell them apart from the trace alone? Students can record their own response during a Stroop test with a GSR sensor.</div></section>
+
+<section id="ipg" data-t="Breathing and heartbeat" hidden><div class="wk">Week 13</div><h2>Breathing and heartbeat from one impedance signal</h2>
+<p class="lead">Current across the chest sees about 25 Ω. Air in the lungs raises it by around 1 Ω per breath. Each heartbeat sends blood into the chest and lowers it by about 0.1 Ω. Filtering separates the two. This is impedance pneumography and cardiography.</p>
+<div class="grid"><div class="ctl">
+<label>Breathing rate <b id="vpB"></b></label><input type="range" id="pB" min="6" max="30" step="1">
+<label>Breath depth ΔZ <b id="vpD"></b></label><input type="range" id="pD" min="0.1" max="2" step="0.05">
+<label>Heart rate <b id="vpH"></b></label><input type="range" id="pH" min="40" max="150" step="1">
+<label>Cardiac ΔZ <b id="vpC"></b></label><input type="range" id="pC" min="0.02" max="0.3" step="0.01">
+<label>Motion artefact <b id="vpM"></b></label><input type="range" id="pM" min="0" max="1" step="0.05">
+<label>Show</label><div class="btns" id="pView"></div></div>
+<div class="out"><p class="cap" id="pCap"></p><div class="fig"><svg id="pFig"></svg></div><div class="read" id="pRead"></div></div></div>
+<div class="try"><b>Try this.</b> Raise the motion artefact. Which component gets ruined first, and why do bedside monitors often show the breathing rate as "?" when a patient moves?</div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toPrecision(3)+'M':a>=1e3?(v/1e3).toPrecision(3)+'k':a>=100?v.toFixed(0):a>=10?v.toFixed(1):a>=1?v.toFixed(2):v.toPrecision(2)};
+const fHz=f=>fmt(f)+'Hz';
+function nice(a,b,n){const r=(b-a)/n,s=Math.pow(10,Math.floor(Math.log10(r)));const st=[1,2,5,10].map(k=>k*s).find(x=>r<=x);const t=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)t.push(+v.toFixed(10));return t}
+function plot(svg,o){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const sm=W<520,m={l:sm?44:58,r:12,t:10,b:sm?34:40};
+ const pw=W-m.l-m.r,ph=H-m.t-m.b;const L=v=>Math.log10(v);
+ const tx=v=>m.l+(o.xlog?(L(v)-L(o.x[0]))/(L(o.x[1])-L(o.x[0])):(v-o.x[0])/(o.x[1]-o.x[0]))*pw;
+ const ty=v=>m.t+ph-(o.ylog?(L(v)-L(o.y[0]))/(L(o.y[1])-L(o.y[0])):(v-o.y[0])/(o.y[1]-o.y[0]))*ph;
+ const ln=css('--line'),ink=css('--ink');let s='';
+ const xt=o.xlog?Array.from({length:Math.round(L(o.x[1])-L(o.x[0]))+1},(_,i)=>Math.pow(10,Math.round(L(o.x[0]))+i)):nice(o.x[0],o.x[1],sm?4:7);
+ const yt=o.ylog?Array.from({length:Math.round(L(o.y[1])-L(o.y[0]))+1},(_,i)=>Math.pow(10,Math.round(L(o.y[0]))+i)):nice(o.y[0],o.y[1],5);
+ xt.forEach((v,i)=>{const x=tx(v);s+=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t+ph}" stroke="${ln}"/>`;if(!(sm&&o.xlog&&i%2))s+=`<text x="${x}" y="${H-m.b+16}" text-anchor="middle">${o.xf?o.xf(v):fmt(v)}</text>`});
+ yt.forEach(v=>{const y=ty(v);s+=`<line x1="${m.l}" x2="${m.l+pw}" y1="${y}" y2="${y}" stroke="${ln}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`});
+ s+=`<text x="${m.l+pw/2}" y="${H-4}" text-anchor="middle">${o.xl}</text><text transform="translate(12 ${m.t+ph/2}) rotate(-90)" text-anchor="middle">${o.yl}</text>`;
+ const cl=(v,a)=>Math.max(a[0],Math.min(a[1],v));
+ o.s.forEach(q=>{const d=q.p.map((p,i)=>(i?'L':'M')+tx(cl(p[0],o.x)).toFixed(1)+' '+ty(cl(p[1],o.y)).toFixed(1)).join('');s+=`<path d="${d}" fill="none" stroke="${q.c}" stroke-width="${q.w||2.5}" ${q.d?'stroke-dasharray="6 5"':''} stroke-linejoin="round"/>`;
+  if(q.lab){const p=q.p[q.li??q.p.length-1];s+=`<text x="${Math.min(tx(p[0])+6,W-80)}" y="${ty(p[1])-8}" style="fill:${q.c};font-weight:600">${q.lab}</text>`}});
+ (o.marks||[]).forEach(k=>{s+=`<circle cx="${tx(k.p[0])}" cy="${ty(k.p[1])}" r="5" fill="${k.c}"/><text x="${tx(k.p[0])+8}" y="${ty(k.p[1])-8}" style="fill:${ink}">${k.t}</text>`});
+ svg.innerHTML=s}
+const logf=(a,b,n)=>Array.from({length:n},(_,i)=>Math.pow(10,a+(b-a)*i/(n-1)));
+function cole(f,R0,Ri,fc,a){const m=Math.pow(f/fc,a),th=a*Math.PI/2,dr=1+m*Math.cos(th),di=m*Math.sin(th),d=dr*dr+di*di,k=R0-Ri;return[Ri+k*dr/d,-k*di/d]}
+const draws={};const bind=(ids,fn)=>ids.forEach(i=>$(i).addEventListener('input',fn));
+function btns(el,items,fn){$(el).innerHTML=items.map((b,i)=>`<button data-i="${i}">${b.n}</button>`).join('');$(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$(el).children].forEach(c=>c.classList.toggle('on',c===b));fn(items[+b.dataset.i])}}
+const setV=(o)=>{for(const k in o)$(k).value=o[k]};
+
+/* Tissue */
+const TP=[{n:'Forearm',R0:420,Ri:260,fc:4.7,al:.72},{n:'Banana, day 1',R0:2400,Ri:420,fc:4.2,al:.75},{n:'Banana, day 7',R0:1100,Ri:400,fc:4.5,al:.62},{n:'Fresh pork',R0:900,Ri:230,fc:4.6,al:.78},{n:'Pork, 5 days',R0:480,Ri:210,fc:4.8,al:.65},{n:'Saline (no cells)',R0:150,Ri:149,fc:5,al:1}];
+let pin=null;
+function tissue(){let R0=+$('R0').value,Ri=Math.min(+$('Ri').value,R0-1),fc=10**+$('fc').value,a=+$('al').value;
+ $('vR0').textContent=R0+' Ω';$('vRi').textContent=Ri+' Ω';$('vfc').textContent=fHz(fc);$('val').textContent=a.toFixed(2);
+ const F=logf(1,6,160),Z=F.map(f=>cole(f,R0,Ri,fc,a));const or=css('--or'),gr=css('--gr');
+ const mag=Z.map((z,i)=>[F[i],Math.hypot(z[0],z[1])]),ny=Z.map(z=>[z[0],-z[1]]);
+ const S=[{p:mag,c:or}],N=[{p:ny,c:or}];if(pin){S.unshift({p:pin.m,c:gr,d:1,lab:'pinned',li:20});N.unshift({p:pin.n,c:gr,d:1})}
+ const ymax=Math.max(R0,pin?pin.R0:0)*1.1;window._tcur={m:mag,n:ny,R0};
+ plot($('tBode'),{x:[10,1e6],xlog:1,xf:fHz,y:[0,ymax],s:S,xl:'Frequency',yl:'|Z| (Ω)'});
+ const z50=cole(5e4,R0,Ri,fc,a),zc=cole(fc,R0,Ri,fc,a);
+ plot($('tNyq'),{x:[0,ymax],y:[0,ymax/2],s:N,xl:'R (Ω)',yl:'−X (Ω)',marks:[{p:[zc[0],-zc[1]],c:or,t:'f = fc'}]});
+ const ph=Math.atan2(z50[1],z50[0])*180/Math.PI;
+ $('tRead').innerHTML=`<div>|Z| at 50 kHz<b>${fmt(Math.hypot(...z50))} Ω</b></div><div>Phase at 50 kHz<b>${ph.toFixed(1)}°</b></div><div>R₀ / R∞ ratio<b>${(R0/Ri).toFixed(2)}</b></div>`}
+draws.tissue=tissue;bind(['R0','Ri','fc','al'],tissue);
+btns('tpre',TP,p=>{setV({R0:p.R0,Ri:p.Ri,fc:p.fc,al:p.al});tissue()});
+$('pin').onclick=()=>{pin=window._tcur;tissue()};$('unpin').onclick=()=>{pin=null;tissue()};
+setV({R0:420,Ri:260,fc:4.7,al:.72});
+
+/* Electrodes */
+const EP=[{n:'Gel Ag/AgCl',Ze:2.5,be:.85},{n:'Steel in saline',Ze:3,be:.75},{n:'Dry metal on dry skin',Ze:4.7,be:.7}];
+function electrodes(){const Z1=10**+$('Ze').value,b=+$('be').value;$('vZe').textContent=fmt(Z1)+'Ω';$('vbe').textContent=b.toFixed(2);
+ const F=logf(1,6,160),t=[],e2=[],e4=[];
+ F.forEach(f=>{const z=cole(f,100,60,6e4,.7),mag=Z1*Math.pow(f/1e3,-b),ph=-b*Math.PI/2,er=mag*Math.cos(ph),ei=mag*Math.sin(ph);
+  t.push([f,Math.hypot(...z)]);e2.push([f,Math.hypot(z[0]+2*er,z[1]+2*ei)]);e4.push([f,Math.hypot(...z)*1.01])});
+ const or=css('--or'),vi=css('--vi'),gr=css('--gr');
+ plot($('eFig'),{x:[10,1e6],xlog:1,xf:fHz,ylog:1,y:[10,1e7],s:[{p:e2,c:or,lab:'2 electrodes',li:30},{p:e4,c:vi,lab:'4 electrodes',li:130,w:3},{p:t,c:gr,d:1}],xl:'Frequency',yl:'|Z| (Ω), log scale'});
+ const at=f=>e2[F.findIndex(x=>x>=f)];const ok=e2.findIndex((p,i)=>p[1]<=t[i][1]*1.1);
+ $('eRead').innerHTML=`<div>2-electrode at 1 kHz<b>${fmt(at(1e3)[1])}Ω</b></div><div>2-electrode at 50 kHz<b>${fmt(at(5e4)[1])}Ω</b></div><div>True tissue<b>≈${fmt(t[100][1])}Ω</b></div><div>2-electrode within 10% of true above<b>${ok<0?'never':fHz(F[ok])}</b></div>`}
+draws.electrodes=electrodes;bind(['Ze','be'],electrodes);btns('epre',EP,p=>{setV(p);electrodes()});setV({Ze:2.5,be:.85});
+
+/* Drinks */
+const DR=[['Distilled water',.002],['Bottled water',.1],['Tap water',.4],['Sports drink',2.5],['Coconut water',5.5],['Sweat',8],['Whole blood',7],['Normal saline 0.9%',15.6],['Blood plasma',15],['Seawater',53]];
+let reveal=true;$('dSel').innerHTML=DR.map((d,i)=>`<option value="${i}">${d[0]}</option>`).join('');$('dSel').value=3;
+function drinks(){const L=+$('dL').value,D=+$('dD').value,T=+$('dT').value,A=Math.PI*D*D/4,k=1+.02*(T-25),sel=+$('dSel').value;
+ $('vdL').textContent=L+' cm';$('vdD').textContent=D.toFixed(1)+' cm';$('vdT').textContent=T+' °C';
+ const rows=DR.map((d,i)=>({n:d[0],i,R:L/(d[1]/1000*k*A)}));const lo=2,hi=9;
+ const list=reveal?[...rows].sort((a,b)=>a.R-b.R):rows;
+ $('dBars').innerHTML=list.map(r=>`<div class="row${r.i===sel?' sel':''}"><span>${r.n}</span><div class="bar" style="width:${reveal?Math.max(2,(Math.log10(r.R)-lo)/(hi-lo)*100):0}%"></div><span class="v">${reveal?fmt(r.R)+'Ω':'?'}</span></div>`).join('');
+ const r=rows[sel];$('dRead').innerHTML=`<div>${r.n}: σ at ${T} °C<b>${fmt(DR[sel][1]*k)} mS/cm</b></div><div>Tube resistance<b>${fmt(r.R)}Ω</b></div><div>Current at 1 V<b>${fmt(1/r.R*1e3)} mA</b></div>`}
+draws.drinks=drinks;bind(['dL','dD','dT','dSel'],drinks);$('dSel').addEventListener('change',drinks);
+$('dRev').onclick=()=>{reveal=!reveal;$('dRev').textContent=reveal?'Values shown':'Hidden: press to reveal';$('dRev').classList.toggle('on',reveal);drinks()};setV({dL:10,dD:1,dT:25});
+
+/* BIA */
+const BP=[{n:'Normal',e:0},{n:'Just exercised',e:-5},{n:'Dehydrated',e:8},{n:'Cold feet',e:4}];
+function bia(){const s=+$('bS').value,H=+$('bH').value,W=+$('bW').value,R0=+$('bR').value,X=+$('bX').value,e=+$('bE').value,R=R0*(1+e/100);
+ $('vbH').textContent=H+' cm';$('vbW').textContent=W+' kg';$('vbR').textContent=R0+' Ω';$('vbX').textContent=X+' Ω';$('vbE').textContent=(e>0?'+':'')+e+'%';
+ const ffm=x=>Math.min(W,-4.104+.518*H*H/x+.231*W+.13*X+4.229*s);const F=ffm(R),F0=ffm(R0),pf=100*(W-F)/W,pf0=100*(W-F0)/W;
+ const svg=$('bFig'),Wd=svg.clientWidth,Hd=svg.clientHeight;if(Wd){const bw=Wd-20,y1=30,y2=110,h=46,or=css('--or'),vi=css('--vi'),ink=css('--ink');
+  const bar=(y,p,t)=>`<text x="10" y="${y-8}" style="fill:${ink}">${t}</text><rect x="10" y="${y}" width="${bw*(1-p/100)}" height="${h}" rx="6" fill="${vi}"/><rect x="${10+bw*(1-p/100)}" y="${y}" width="${bw*p/100}" height="${h}" rx="6" fill="${or}"/><text x="18" y="${y+29}" style="fill:#fff;font-weight:600">Fat-free ${(100-p).toFixed(1)}%</text><text x="${Wd-18}" y="${y+29}" text-anchor="end" style="fill:#fff;font-weight:600">Fat ${p.toFixed(1)}%</text>`;
+  svg.innerHTML=bar(y1,pf0,'True reading (no error in R)')+bar(y2,pf,'What the scale reports today')}
+ $('bRead').innerHTML=`<div>Fat-free mass<b>${F.toFixed(1)} kg</b></div><div>Fat mass<b>${(W-F).toFixed(1)} kg</b></div><div>Body fat<b>${pf.toFixed(1)}%</b></div><div>Shift from R error<b>${(pf-pf0>0?'+':'')+(pf-pf0).toFixed(1)} points</b></div>`}
+draws.bia=bia;bind(['bH','bW','bR','bX','bE'],bia);$('bS').addEventListener('change',bia);btns('bpre',BP,p=>{$('bE').value=p.e;bia()});setV({bH:170,bW:65,bR:500,bX:55,bE:0});
+
+/* EDA */
+const EV=[{n:'Loud noise',a:1.6},{n:'Stroop task',a:.9},{n:'Deep breath',a:.7},{n:'Lie',a:.8},{n:'Easy question',a:.15}];let evs=[];
+function eda(){const S=+$('xS').value;$('vxS').textContent=S+' µS';const T=Array.from({length:601},(_,i)=>i*.2);
+ const scr=d=>d<0?0:(Math.exp(-d/5)-Math.exp(-d/.9))/0.66;
+ const y=T.map(t=>[t,S+evs.reduce((s,e)=>s+e.a*scr(t-e.t),0)+0.04*Math.sin(t*.9)]);const mx=Math.max(...y.map(p=>p[1]));
+ plot($('xFig'),{x:[0,120],y:[Math.max(0,S-1),mx+0.6],s:[{p:y,c:css('--or')}],xl:'Time (s)',yl:'Conductance (µS)',marks:evs.map(e=>({p:[e.t,S],c:css('--vi'),t:e.n}))});
+ $('xRead').innerHTML=`<div>Events<b>${evs.length}</b></div><div>Largest response<b>${evs.length?Math.max(...evs.map(e=>e.a)).toFixed(2):'0'} µS</b></div><div>Next mark<b>${evs.length<7?(10+evs.length*15)+' s':'full'}</b></div>`}
+draws.eda=eda;bind(['xS'],eda);
+$('xEv').innerHTML=EV.map((e,i)=>`<button data-i="${i}">${e.n}</button>`).join('');
+$('xEv').onclick=ev=>{const b=ev.target.closest('button');if(!b||evs.length>=7)return;const e=EV[+b.dataset.i];evs.push({n:e.n,a:e.a*(0.8+0.4*Math.random()),t:10+evs.length*15});eda()};
+$('xClr').onclick=()=>{evs=[];eda()};$('xS').value=5;
+
+/* IPG */
+const PV=[{n:'Raw signal',v:0},{n:'Breathing only',v:1},{n:'Heartbeat only',v:2}];let pv=0;
+const noise=Array.from({length:1001},(_,i)=>Math.sin(i*12.9898)*43758.5453%1);
+function ipg(){const B=+$('pB').value,D=+$('pD').value,Hr=+$('pH').value,C=+$('pC').value,M=+$('pM').value;
+ $('vpB').textContent=B+' /min';$('vpD').textContent=D.toFixed(2)+' Ω';$('vpH').textContent=Hr+' bpm';$('vpC').textContent=C.toFixed(2)+' Ω';$('vpM').textContent=Math.round(M*100)+'%';
+ const T=Array.from({length:1001},(_,i)=>i*.02);
+ const pulse=t=>{const ph=(t*Hr/60)%1;return ph<.15?ph/.15:Math.exp(-(ph-.15)*6)};
+ const mot=t=>M*(1.5*Math.exp(-((t-11)**2)/2)+.8*Math.sin(t*2.3)*(t>13&&t<17))+M*.15*noise[Math.round(t/.02)];
+ const r=t=>D/2*Math.sin(2*Math.PI*B/60*t),c=t=>-C*pulse(t);
+ const y=T.map(t=>[t,pv===1?r(t)+mot(t)*.8:pv===2?c(t)+mot(t)*.35:25+r(t)+c(t)+mot(t)]);
+ const vs=y.map(p=>p[1]),lo=Math.min(...vs),hi=Math.max(...vs),pad=(hi-lo)*.15+.01;
+ $('pCap').textContent=['Chest impedance, 20 seconds (Ω)','Low-pass filtered: breathing component (ΔΩ)','High-pass filtered: cardiac component (ΔΩ)'][pv];
+ plot($('pFig'),{x:[0,20],y:[lo-pad,hi+pad],s:[{p:y,c:pv===2?css('--vi'):css('--or'),w:2}],xl:'Time (s)',yl:pv?'ΔZ (Ω)':'Z (Ω)'});
+ $('pRead').innerHTML=`<div>Breaths in 20 s<b>${(B/3).toFixed(1)}</b></div><div>Beats in 20 s<b>${(Hr/3).toFixed(1)}</b></div><div>Breath / beat signal ratio<b>${(D/C).toFixed(0)} : 1</b></div>`}
+draws.ipg=ipg;bind(['pB','pD','pH','pC','pM'],ipg);btns('pView',PV,p=>{pv=p.v;ipg()});setV({pB:15,pD:1,pH:72,pC:.1,pM:0});
+
+/* tabs */
+const secs=[...document.querySelectorAll('main section')];
+$('tabs').innerHTML=secs.map(s=>`<button role="tab" data-id="${s.id}">${s.dataset.t}</button>`).join('');
+function show(id){if(!$(id)||!draws[id])id='tissue';secs.forEach(s=>s.hidden=s.id!==id);[...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.id===id));requestAnimationFrame(()=>draws[id]())}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.id);show(b.dataset.id)}};
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+const ro=new ResizeObserver(()=>{const s=secs.find(x=>!x.hidden);if(s)draws[s.id]()});secs.forEach(s=>ro.observe(s));
+[...$('tpre').children][0].classList.add('on');[...$('epre').children][0].classList.add('on');[...$('bpre').children][0].classList.add('on');[...$('pView').children][0].classList.add('on');
+show(location.hash.slice(1));
+}
+</script></body></html>
